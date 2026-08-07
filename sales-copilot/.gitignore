@@ -1,0 +1,128 @@
+# Environment files - NEVER commit these
+.env
+.env.local
+.env.*.local
+.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+venv-*/
+.venv-*/
+
+# Pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Poetry / pipenv
+poetry.lock
+Pipfile.lock
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Jupyter
+.ipynb_checkpoints
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Build outputs
+dist/
+build/
+*.local
+
+# Vite
+frontend/dist/
+frontend/.vite/
+
+# Logs
+logs/
+*.log
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Testing
+coverage/
+.nyc_output/
+
+# TypeScript
+*.tsbuildinfo
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+.temp/
+
+# Editor
+*.sublime-workspace
+*.sublime-project
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+
+# LangSmith / tracing (Week 3)
+.langsmith/
+
+# Vendor temporary (from Week 1 sandbox issue)
+_vendor_tmp/
+
+# Vendored Python dependencies (pydeps output - NEVER commit these)
+_pydeps/
+backend/_pydeps/
+
+# Backup files
+*.bak
+*.backup

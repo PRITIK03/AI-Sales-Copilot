@@ -58,3 +58,10 @@ OPENROUTER_MODEL = (
 OPENROUTER_BASE_URL = (
     os.getenv("OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1"
 ).strip().rstrip("/")
+
+# Free OpenRouter models (identifiable by ":free" suffix or "openrouter/free")
+# typically reject response_format=json_object, causing with_structured_output
+# to fail every time. We detect this and skip straight to the fallback path.
+SUPPORTS_STRUCTURED_OUTPUT = not (
+    OPENROUTER_MODEL.endswith(":free") or OPENROUTER_MODEL == "openrouter/free"
+)

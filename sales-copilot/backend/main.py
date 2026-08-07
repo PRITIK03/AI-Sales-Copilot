@@ -1,5 +1,11 @@
 from typing import Any, Dict, List, Literal, Optional
 
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -8,6 +14,7 @@ from services.llm_service import call_llm, LLMServiceError
 from tools.search_tool import search_company
 from tools.news_tool import get_company_news
 from tools.scraper_tool import scrape_website
+from db import save_research_run, get_recent_runs
 
 app = FastAPI(title="AI Sales Copilot", version="0.2.0")
 
@@ -139,6 +146,12 @@ def research_agent_endpoint(req: ResearchRequest):
     except Exception:
         outreach = None
 
+    # Persist the run to SQLite — non-blocking, log on failure
+    try:
+        save_research_run(result)
+    except Exception:
+        logging.getLogger(__name__).exception("Failed to persist research run")
+
     return AgentResearchResponse(
         company_name=result.get("company_name") or name,
         summary=result.get("summary"),
@@ -147,3 +160,9 @@ def research_agent_endpoint(req: ResearchRequest):
         research_attempts=int(result.get("research_attempts") or 0),
         error=result.get("error"),
     )
+
+
+@app.get("/research/history")
+def research_history(limit: int = 20):
+    """Return the most recent research runs from SQLite."""
+    return get_recent_runs(limit=limit)

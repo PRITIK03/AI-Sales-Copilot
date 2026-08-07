@@ -112,6 +112,7 @@ coverage/
 *.sqlite
 *.sqlite3
 *.db
+backend/research_runs.db
 
 # LangSmith / tracing (Week 3)
 .langsmith/

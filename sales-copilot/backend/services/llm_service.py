@@ -11,6 +11,8 @@ class LLMServiceError(Exception):
 DEFAULT_MODEL = OPENROUTER_MODEL
 OPENROUTER_URL = f"{OPENROUTER_BASE_URL}/chat/completions"
 TIMEOUT = 10
+# MAX_RETRIES = total number of attempts (including the first one)
+# that call_llm() will make before giving up.
 MAX_RETRIES = 2
 
 
@@ -60,7 +62,12 @@ def call_llm(prompt: str, system: str = "", model: str = DEFAULT_MODEL) -> str:
 
 
 def get_langchain_chat_model(model: str = DEFAULT_MODEL, temperature: float = 0.2):
-    """Return a LangChain ChatOpenAI bound to OpenRouter for structured output support."""
+    """Return a LangChain ChatOpenAI bound to OpenRouter for structured output support.
+
+    Note on max_retries: OpenAI SDK's max_retries means retries AFTER the first
+    attempt. We set it to MAX_RETRIES - 1 so total attempts = MAX_RETRIES,
+    matching call_llm()'s behavior.
+    """
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(

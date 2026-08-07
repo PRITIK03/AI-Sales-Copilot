@@ -1,7 +1,17 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 
 type ResearchState = 'idle' | 'loading' | 'success' | 'error';
 type ResearchMode = 'quick' | 'agent';
+type HistoryItem = {
+  id: number;
+  company_name: string;
+  summary?: string | null;
+  lead_score?: LeadScoreView | null;
+  outreach?: OutreachEmailView | null;
+  research_attempts?: number;
+  error?: string | null;
+  created_at?: string;
+};
 
 interface LeadScoreView {
   score: number;
@@ -24,6 +34,18 @@ interface AgentResult {
   error?: string | null;
 }
 
+// Optimistic stage messages — the frontend doesn't know the actual backend
+// stage, so these cycle on a timer purely for UX. They are cosmetic, not
+// real progress tracking.
+const LOADING_STAGES = [
+  'Searching the web for company info...',
+  'Pulling recent news and signals...',
+  'Scraping relevant web pages...',
+  'Synthesizing a research summary...',
+  'Scoring the opportunity...',
+  'Drafting outreach email...',
+];
+
 export default function App() {
   const [companyName, setCompanyName] = useState('');
   const [state, setState] = useState<ResearchState>('idle');
@@ -31,6 +53,40 @@ export default function App() {
   const [summary, setSummary] = useState<string>('');
   const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
   const [error, setError] = useState<string>('');
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingStageIndex, setLoadingStageIndex] = useState(0);
+
+  const stageIntervalRef = useRef<number | null>(null);
+
+  const startStageCycling = () => {
+    setLoadingStageIndex(0);
+    if (stageIntervalRef.current) clearInterval(stageIntervalRef.current);
+    stageIntervalRef.current = setInterval(() => {
+      setLoadingStageIndex((i) => (i + 1) % LOADING_STAGES.length);
+    }, 3000);
+  };
+
+  const stopStageCycling = () => {
+    if (stageIntervalRef.current) clearInterval(stageIntervalRef.current);
+    stageIntervalRef.current = null;
+  };
+
+  useEffect(() => {
+    return () => stopStageCycling();
+  }, []);
+
+  async function loadHistory() {
+    try {
+      const res = await fetch('/research/history');
+      if (res.ok) {
+        const data = await res.json();
+        setHistory(data);
+      }
+    } catch {
+      // silent — history is secondary
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -41,6 +97,7 @@ export default function App() {
     setSummary('');
     setAgentResult(null);
     setError('');
+    startStageCycling();
 
     const endpoint = mode === 'agent' ? '/research/agent' : '/research';
     try {
@@ -66,17 +123,21 @@ export default function App() {
         setSummary(data.summary || '');
       }
       setState('success');
+      if (mode === 'agent') loadHistory();
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : 'Something went wrong. Please try again.';
       setError(msg);
       setState('error');
+    } finally {
+      stopStageCycling();
     }
   }
 
   const loadingCopy =
     mode === 'agent'
-      ? 'Running the full LangGraph research pipeline — search, news, scrape, summarize, score, draft. This can take 15–30 seconds.'
+      ? LOADING_STAGES[loadingStageIndex] ||
+        'Running the LangGraph research pipeline — this can take 15–30 seconds.'
       : 'Running web search, pulling news, scraping websites, and drafting a summary… this can take 10–20 seconds.';
 
   const actionLabel: Record<LeadScoreView['recommended_action'], string> = {
@@ -84,6 +145,12 @@ export default function App() {
     email: 'Send the outreach email now',
     wait: 'Hold — revisit later',
     follow_up: 'Set a 2-week check-in reminder',
+  };
+
+  const getScoreBadgeColor = (score: number) => {
+    if (score >= 70) return 'bg-emerald-100 text-emerald-800';
+    if (score >= 40) return 'bg-amber-100 text-amber-800';
+    return 'bg-slate-200 text-slate-700';
   };
 
   return (
@@ -143,6 +210,7 @@ export default function App() {
               placeholder="e.g. Tesla, Notion, Stripe"
               className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
               disabled={state === 'loading'}
+              aria-label="Company name"
             />
             <button
               type="submit"
@@ -183,6 +251,24 @@ export default function App() {
           </div>
         )}
 
+        {state === 'success' && agentResult && agentResult.error && (
+          <div
+            role="status"
+            className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-6 shadow-sm"
+          >
+            <h2 className="text-base font-semibold text-amber-800">
+              Partial Result — Completed with Warnings
+            </h2>
+            <p className="mt-2 text-sm text-amber-700">
+              The agent finished but encountered an issue: {agentResult.error}
+            </p>
+            <p className="mt-1 text-xs text-amber-600">
+              Displaying whatever data was gathered before the error. You can try
+              again with a different company name.
+            </p>
+          </div>
+        )}
+
         {state === 'success' && summary && !agentResult && (
           <article className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
@@ -214,20 +300,16 @@ export default function App() {
                   research passes: {agentResult.research_attempts ?? '?'} / 2 cap
                 </span>
               </div>
-              {agentResult.error && (
-                <div
-                  role="status"
-                  className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800"
-                >
-                  Partial result — agent error: {agentResult.error}
+              {agentResult.summary && (
+                <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
+                  {agentResult.summary}
                 </div>
               )}
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
-                Summary
-              </h3>
-              <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
-                {agentResult.summary || '(No summary generated — see error above.)'}
-              </div>
+              {!agentResult.summary && (
+                <p className="text-sm italic text-slate-500">
+                  (No summary generated — see warnings above.)
+                </p>
+              )}
             </article>
 
             {agentResult.lead_score && (
@@ -236,13 +318,7 @@ export default function App() {
                   Lead Score
                   <span
                     aria-label={`Score ${agentResult.lead_score.score} out of 100`}
-                    className={`rounded-full px-3 py-1 text-sm font-bold ${
-                      agentResult.lead_score.score >= 70
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : agentResult.lead_score.score >= 40
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-200 text-slate-700'
-                    }`}
+                    className={`rounded-full px-3 py-1 text-sm font-bold ${getScoreBadgeColor(agentResult.lead_score.score)}`}
                   >
                     {agentResult.lead_score.score} / 100
                   </span>
@@ -290,6 +366,65 @@ export default function App() {
                   </div>
                 </div>
               </article>
+            )}
+          </div>
+        )}
+
+        {!showHistory && mode === 'agent' && state === 'idle' && (
+          <button
+            onClick={() => {
+              setShowHistory(true);
+              loadHistory();
+            }}
+            className="mb-6 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+          >
+            View recent research →
+          </button>
+        )}
+
+        {showHistory && (
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Recent Research ({history.length})
+              </h3>
+              <button
+                onClick={() => setShowHistory(false)}
+                className="text-xs text-slate-500 hover:text-slate-700"
+              >
+                × Close
+              </button>
+            </div>
+            {history.length === 0 ? (
+              <p className="text-sm text-slate-500">No recent runs.</p>
+            ) : (
+              <ul className="divide-y divide-slate-200 text-sm">
+                {history.map((run) => (
+                  <li
+                    key={run.id}
+                    className="py-2 first:pt-0 last:pb-0"
+                  >
+                    <span className="font-medium text-slate-900">
+                      {run.company_name}
+                    </span>
+                    {run.lead_score && (
+                      <span
+                        className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${getScoreBadgeColor(run.lead_score.score)}`}
+                      >
+                        {run.lead_score.score} / 100 · {run.lead_score.recommended_action}
+                      </span>
+                    )}
+                    {run.error && (
+                      <span className="ml-2 text-xs text-amber-600">(partial)</span>
+                    )}
+                    {run.created_at && (
+                      <span className="ml-2 text-xs text-slate-400">
+                        {new Date(run.created_at).toLocaleString()}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         )}

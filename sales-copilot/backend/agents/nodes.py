@@ -9,6 +9,7 @@ from agents.state import AgentState
 from schemas.company import CompanySearchResult, NewsItem, ScrapedContent
 from schemas.outputs import LeadScore, OutreachEmail
 from services.llm_service import call_llm, get_langchain_chat_model, LLMServiceError
+from config import SUPPORTS_STRUCTURED_OUTPUT
 from tools.search_tool import search_company
 from tools.news_tool import get_company_news
 from tools.scraper_tool import scrape_website
@@ -53,7 +54,10 @@ def research_node(state: AgentState) -> Dict[str, Any]:
         }
     except Exception as e:
         logger.exception("research_node failed")
-        return {"error": f"research_node: {type(e).__name__}: {e}"}
+        return {
+            "research_attempts": state.get("research_attempts", 0) + 1,
+            "error": f"research_node: {type(e).__name__}: {e}",
+        }
 
 
 def should_continue_edge(state: AgentState) -> str:
@@ -61,8 +65,14 @@ def should_continue_edge(state: AgentState) -> str:
 
     Hard safety rule: never allow more than MAX_RESEARCH_ATTEMPTS (2) research
     passes regardless of data quality. That's the infinite-loop guardrail.
-    Thin-data trigger: < 2 search results OR no news results AND attempt cap
-    not reached, then scrape top result's website before summarizing.
+
+    Thin-data trigger: scrape top result's website before summarizing only when
+    data is genuinely thin across multiple fronts:
+      - Zero search results (any data is better than none), OR
+      - Fewer than 2 search results AND no news results
+
+    This avoids burning a scrape attempt when we already have solid signals
+    from either search or news.
     """
     _init(state)
     attempts = int(state.get("research_attempts") or 0)
@@ -72,7 +82,7 @@ def should_continue_edge(state: AgentState) -> str:
     if attempts >= MAX_RESEARCH_ATTEMPTS:
         return "summarize_node"
 
-    if len(search) < 2 or len(news) == 0:
+    if len(search) == 0 or (len(search) < 2 and len(news) == 0):
         return "scrape_node"
 
     return "summarize_node"
@@ -193,7 +203,7 @@ def score_node(state: AgentState) -> Dict[str, Any]:
             f"Company: {name}\n\n"
             f"--- SUMMARY ---\n{summary}\n\n"
             f"--- SEARCH ({len(search)}) ---\n" + "\n".join(
-                f"- {s.get('headline', s.get('name',''))} | {s.get('description','')[:160]} | {s.get('source_url','')}" for s in search
+                f"- {s.get('name','')} | {s.get('description','')[:160]} | {s.get('source_url','')}" for s in search
             ) + "\n\n"
             f"--- NEWS ({len(news)}) ---\n" + "\n".join(
                 f"- [{n.get('date','')}] {n.get('headline','')} | {n.get('summary','')[:160]}" for n in news
@@ -204,22 +214,28 @@ def score_node(state: AgentState) -> Dict[str, Any]:
         structured_error: str | None = None
         result: LeadScore | None = None
 
-        try:
-            llm = get_langchain_chat_model(temperature=0.1)
-            structured_llm = llm.with_structured_output(LeadScore, method="json_mode")
-            raw_result: LeadScore = structured_llm.invoke(
-                [
-                    SystemMessage(content=SCORE_SYSTEM),
-                    HumanMessage(content=context),
-                ]
+        if SUPPORTS_STRUCTURED_OUTPUT:
+            try:
+                llm = get_langchain_chat_model(temperature=0.1)
+                structured_llm = llm.with_structured_output(LeadScore, method="json_mode")
+                raw_result: LeadScore = structured_llm.invoke(
+                    [
+                        SystemMessage(content=SCORE_SYSTEM),
+                        HumanMessage(content=context),
+                    ]
+                )
+                result = (
+                    LeadScore.model_validate(raw_result)
+                    if not isinstance(raw_result, LeadScore)
+                    else raw_result
+                )
+            except Exception as e:
+                structured_error = f"{type(e).__name__}: {e}"
+        else:
+            logger.info(
+                "score_node: skipping structured output path (free model detected, "
+                "using fallback directly)"
             )
-            result = (
-                LeadScore.model_validate(raw_result)
-                if not isinstance(raw_result, LeadScore)
-                else raw_result
-            )
-        except Exception as e:
-            structured_error = f"{type(e).__name__}: {e}"
 
         if result is None:
             fallback_prompt = (
@@ -307,22 +323,28 @@ def outreach_node(state: AgentState) -> Dict[str, Any]:
         structured_error: str | None = None
         result: OutreachEmail | None = None
 
-        try:
-            llm = get_langchain_chat_model(temperature=0.4)
-            structured_llm = llm.with_structured_output(OutreachEmail, method="json_mode")
-            raw_result: OutreachEmail = structured_llm.invoke(
-                [
-                    SystemMessage(content=OUTREACH_SYSTEM),
-                    HumanMessage(content=context),
-                ]
+        if SUPPORTS_STRUCTURED_OUTPUT:
+            try:
+                llm = get_langchain_chat_model(temperature=0.4)
+                structured_llm = llm.with_structured_output(OutreachEmail, method="json_mode")
+                raw_result: OutreachEmail = structured_llm.invoke(
+                    [
+                        SystemMessage(content=OUTREACH_SYSTEM),
+                        HumanMessage(content=context),
+                    ]
+                )
+                result = (
+                    OutreachEmail.model_validate(raw_result)
+                    if not isinstance(raw_result, OutreachEmail)
+                    else raw_result
+                )
+            except Exception as e:
+                structured_error = f"{type(e).__name__}: {e}"
+        else:
+            logger.info(
+                "outreach_node: skipping structured output path (free model detected, "
+                "using fallback directly)"
             )
-            result = (
-                OutreachEmail.model_validate(raw_result)
-                if not isinstance(raw_result, OutreachEmail)
-                else raw_result
-            )
-        except Exception as e:
-            structured_error = f"{type(e).__name__}: {e}"
 
         if result is None:
             fallback_system = (

@@ -9,3 +9,6 @@ langchain
 langchain-openai
 langgraph
 langchain-core
+langsmith
+pytest
+pytest-mock

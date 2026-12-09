@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -29,6 +29,13 @@ class LeadScore(BaseModel):
             "2-week check-in; 'wait' = insufficient signal or clear in-market "
             "status, revisit later."
         )
+    )
+    icp_fit: Optional[str] = Field(
+        default=None,
+        description=(
+            "One-line assessment of how the company fits the buyer's ICP "
+            "(industry/size/region/product). Null when no ICP was provided."
+        ),
     )
 
 

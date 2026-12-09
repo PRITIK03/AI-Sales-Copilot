@@ -2,7 +2,7 @@
 .env
 .env.local
 .env.*.local
-.env.example
+!.env.example
 
 # Python
 __pycache__/
@@ -16,8 +16,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Only Python virtual-environment libs; never frontend/src/lib.
+/backend/lib/
+/backend/lib64/
 parts/
 sdist/
 var/

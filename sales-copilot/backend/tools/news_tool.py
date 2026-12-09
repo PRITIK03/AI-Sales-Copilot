@@ -18,7 +18,7 @@ def get_company_news(company_name: str) -> list[NewsItem]:
     what to do with no results; this tool must never crash the request chain.
     """
     name = (company_name or "").strip()
-    if not name:
+    if not name or not NEWSAPI_KEY:
         return []
 
     try:
@@ -60,7 +60,7 @@ def get_company_news(company_name: str) -> list[NewsItem]:
                 )
         return parsed
     except requests.RequestException as e:
-        logger.error("NewsAPI request error for '%s': %s", name, e)
+        logger.error("NewsAPI request failed: %s", type(e).__name__)
         return []
     except Exception as e:
         logger.exception("Unexpected error in get_company_news for '%s'", name)

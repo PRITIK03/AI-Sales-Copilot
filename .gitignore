@@ -1,0 +1,63 @@
+# Credentials (safe templates are deliberately versioned)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Dependencies, generated output, runtime data
+node_modules/
+.venv/
+venv/
+_pydeps/
+_vendor_tmp/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+coverage/
+htmlcov/
+.coverage*
+*.tsbuildinfo
+*.log
+*.db
+*.db-*
+*.sqlite*
+.local/
+.cache/
+playwright-report/
+test-results/
+artifacts/
+
+# Downloaded/raw media and model artifacts stay local. Procedural graphics
+# and small optimized application assets in public/ ARE part of the source.
+downloads/
+raw-assets/
+models/
+*.mp4
+*.mov
+*.webm
+*.psd
+*.blend
+*.fbx
+*.glb
+*.gltf
+*.zip
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.bak
+*.tmp

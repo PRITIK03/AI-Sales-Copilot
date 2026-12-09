@@ -1,0 +1,41 @@
+{
+  "description": "Golden evaluation cases for the AI Sales Copilot research pipeline. Each case is run live by evals/run_evals.py (requires API keys in backend/.env) and judged for summary faithfulness, score sanity, and email quality.",
+  "cases": [
+    {
+      "name": "large_public_company",
+      "company_name": "Tesla",
+      "icp": null,
+      "expectations": {
+        "min_score": 0,
+        "max_score": 100,
+        "summary_min_chars": 400,
+        "email_must_cite_signal": true
+      }
+    },
+    {
+      "name": "saas_company_with_icp",
+      "company_name": "Notion",
+      "icp": {
+        "industry": "B2B SaaS",
+        "company_size": "50-500 employees",
+        "region": "North America",
+        "product_sold": "Sales engagement software"
+      },
+      "expectations": {
+        "min_score": 20,
+        "max_score": 100,
+        "summary_min_chars": 400,
+        "email_must_cite_signal": true
+      }
+    },
+    {
+      "name": "obscure_company_thin_data",
+      "company_name": "Zzyzzx Widgets LLC",
+      "icp": null,
+      "expectations": {
+        "summary_allows_no_data": true,
+        "email_must_cite_signal": false
+      }
+    }
+  ]
+}

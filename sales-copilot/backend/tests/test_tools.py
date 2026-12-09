@@ -265,7 +265,7 @@ def test_scrape_website_success():
     mock_resp.raise_for_status = MagicMock()
     mock_resp.content = html_content.encode()
 
-    with patch("tools.scraper_tool.requests.get", return_value=mock_resp):
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
         result = scrape_website("https://testcorp.com")
 
     assert result.success is True
@@ -297,7 +297,7 @@ def test_scrape_website_http_error():
     mock_resp.headers = {"Content-Type": "text/html"}
     mock_resp.content = b""
 
-    with patch("tools.scraper_tool.requests.get", return_value=mock_resp):
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
         result = scrape_website("https://nonexistent.com")
 
     assert result.success is False
@@ -309,7 +309,7 @@ def test_scrape_website_timeout():
     import requests
     from tools.scraper_tool import scrape_website
 
-    with patch("tools.scraper_tool.requests.get", side_effect=requests.Timeout("timed out")):
+    with patch("tools.scraper_tool.safe_get", side_effect=requests.Timeout("timed out")):
         result = scrape_website("https://slow-site.com")
 
     assert result.success is False
@@ -325,7 +325,7 @@ def test_scrape_website_non_html_content():
     mock_resp.raise_for_status = MagicMock()
     mock_resp.content = b""  # no content
 
-    with patch("tools.scraper_tool.requests.get", return_value=mock_resp):
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
         result = scrape_website("https://example.com/doc.pdf")
 
     assert result.success is False
@@ -343,8 +343,156 @@ def test_scrape_website_empty_text():
     mock_resp.raise_for_status = MagicMock()
     mock_resp.content = html.encode()
 
-    with patch("tools.scraper_tool.requests.get", return_value=mock_resp):
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
         result = scrape_website("https://empty.com")
 
     assert result.success is False
     assert "no extractable" in result.error.lower()
+
+
+# ---- upgraded scraper behavior ----
+
+def test_scrape_prefers_main_content_and_strips_forms():
+    """<main> content is preferred; <form>/<aside> boilerplate is stripped."""
+    from tools.scraper_tool import scrape_website
+
+    html = """
+    <html><body>
+      <nav>Nav junk</nav>
+      <main><h1>TestCorp Platform</h1><p>Main content about TestCorp products and pricing.</p></main>
+      <form>Search form junk</form>
+      <aside>Related links junk</aside>
+      <footer>Footer junk</footer>
+    </body></html>
+    """
+    mock_resp = MagicMock()
+    mock_resp.text = html
+    mock_resp.headers = {"Content-Type": "text/html"}
+    mock_resp.raise_for_status = MagicMock()
+    mock_resp.content = html.encode()
+
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
+        result = scrape_website("https://testcorp.com")
+
+    assert result.success is True
+    assert "Main content about TestCorp" in result.text
+    assert "Nav junk" not in result.text
+    assert "form junk" not in result.text
+    assert "Footer junk" not in result.text
+
+
+def test_scrape_retries_on_timeout():
+    """A transient timeout is retried once; second attempt succeeds."""
+    import requests as _requests
+    from tools.scraper_tool import scrape_website
+
+    good = MagicMock()
+    good.headers = {"Content-Type": "text/html"}
+    good.raise_for_status = MagicMock()
+    good.text = "<html><body><p>Recovered content</p></body></html>"
+    good.content = good.text.encode()
+
+    responses = [_requests.Timeout("t"), good]
+
+    with patch("tools.scraper_tool.safe_get", side_effect=responses), \
+         patch("tools.scraper_tool.time.sleep"):
+        result = scrape_website("https://flaky.com")
+
+    assert result.success is True
+    assert "Recovered content" in result.text
+
+
+def test_scrape_caps_at_8000_chars():
+    from tools.scraper_tool import scrape_website
+
+    html = "<html><body><p>" + ("word " * 4000) + "</p></body></html>"
+    mock_resp = MagicMock()
+    mock_resp.text = html
+    mock_resp.headers = {"Content-Type": "text/html"}
+    mock_resp.raise_for_status = MagicMock()
+    mock_resp.content = html.encode()
+
+    with patch("tools.scraper_tool.safe_get", return_value=mock_resp):
+        result = scrape_website("https://long.com")
+
+    assert result.success is True
+    assert len(result.text) <= 8003  # cap + ellipsis
+
+
+def test_scrape_timeout_message_mentions_timeout():
+    """Persistent timeout returns a failed result mentioning 'timed out'."""
+    import requests as _requests
+    from tools.scraper_tool import scrape_website
+
+    with patch("tools.scraper_tool.safe_get", side_effect=_requests.Timeout("t")), \
+         patch("tools.scraper_tool.time.sleep"):
+        result = scrape_website("https://slow.com")
+    assert result.success is False
+    assert "timed out" in result.error
+
+
+# ---- scrape_many tests ----
+
+def test_scrape_many_empty_input():
+    """Empty/None input list should return [] without any requests."""
+    from tools.scraper_tool import scrape_many
+
+    with patch("tools.scraper_tool.safe_get") as mock_get:
+        assert scrape_many([]) == []
+        assert scrape_many(None) == []
+        assert scrape_many(["", "   "]) == []
+    mock_get.assert_not_called()
+
+
+def test_scrape_many_preserves_order_and_success():
+    """Concurrent scrape should preserve input order for successful results."""
+    from tools.scraper_tool import scrape_many
+
+    def fake_get(url, **kwargs):
+        resp = MagicMock()
+        resp.headers = {"Content-Type": "text/html"}
+        resp.raise_for_status = MagicMock()
+        page_id = url.rstrip("/").split("/")[-1]
+        resp.text = f"<html><body><p>Content of {page_id}</p></body></html>"
+        resp.content = resp.text.encode()
+        return resp
+
+    with patch("tools.scraper_tool.safe_get", side_effect=fake_get):
+        results = scrape_many(["https://a.com/page1", "https://b.com/page2", "https://c.com/page3"])
+
+    assert len(results) == 3
+    assert all(r.success for r in results)
+    assert "page1" in results[0].text
+    assert "page2" in results[1].text
+    assert "page3" in results[2].text
+
+
+def test_scrape_many_partial_failure_does_not_affect_others():
+    """One URL failing (404) should not prevent other URLs from succeeding."""
+    import requests as _requests
+    from tools.scraper_tool import scrape_many
+
+    def fake_get(url, **kwargs):
+        resp = MagicMock()
+        resp.headers = {"Content-Type": "text/html"}
+        if "bad" in url:
+            resp.raise_for_status.side_effect = _requests.HTTPError(
+                "404 Not Found", response=MagicMock(status_code=404)
+            )
+            resp.content = b""
+        else:
+            resp.raise_for_status = MagicMock()
+            resp.text = "<html><body><p>Good content</p></body></html>"
+            resp.content = resp.text.encode()
+        return resp
+
+    with patch("tools.scraper_tool.safe_get", side_effect=fake_get):
+        results = scrape_many(["https://good.com", "https://bad.com"])
+
+    assert len(results) == 2
+    good = [r for r in results if r.success]
+    bad = [r for r in results if not r.success]
+    assert len(good) == 1
+    assert len(bad) == 1
+    assert "Good content" in good[0].text
+    assert "404" in bad[0].error

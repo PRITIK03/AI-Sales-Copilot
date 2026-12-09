@@ -1,181 +1,109 @@
-# AI Sales Copilot
+# Relay · developer guide
 
-A FastAPI + React app where you enter a company name and get back a
-research summary, a lead score, and a draft outreach email — generated
-by an LLM using web search, news, and website scraping.
+For the HTTPS production stack, follow [Deploy Relay](../docs/DEPLOYMENT.md).
 
-## Quick start
+The application has two separate paths:
 
-```bash
-# Backend
-cd sales-copilot/backend
-cp .env.example .env
-# Edit .env with your API keys (OpenRouter, Tavily, NewsAPI)
-pip install -r requirements.txt
-uvicorn main:app --reload
-# Verify: http://127.0.0.1:8000/health
+1. **Live (default):** authenticated single-workspace research using OpenRouter and Tavily, with optional NewsAPI, email, CRM, and tracing providers.
+2. **Product walkthrough:** public fictional fixtures, opened with **Try a sample**; no external API calls or server-side research writes.
 
-# Frontend (in a separate terminal)
-cd sales-copilot/frontend
-npm install
+## Local development
+
+Python 3.10+ and Node 22.12+ are required. Use an isolated virtual environment; the legacy `_pydeps` folder is disabled unless `USE_VENDORED_DEPS=1` is explicitly set.
+
+```powershell
+cd backend
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
+.venv/Scripts/python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal:
+
+```powershell
+cd frontend
+npm ci
 npm run dev
-# Open: http://localhost:5173
 ```
 
-## Architecture
+The UI is at http://localhost:5173, development API documentation at http://127.0.0.1:8000/docs. Vite forwards `/api/*` to the backend without the `/api` prefix. All browser requests use this same-origin route, including production Nginx.
 
-```
-                    ┌─────────────────────────────────┐
-                    │            Frontend             │
-                    │  (Vite + React + TS + Tailwind) │
-                    │  Toggle: Quick Research / Agent │
-                    └──────────────┬──────────────────┘
-                                   │ HTTP POST /research | /research/agent
-                                   ▼
-                    ┌─────────────────────────────────┐
-                    │          FastAPI Backend        │
-                    │         (main.py, v0.3.0)       │
-                    └─┬─────────────────────────┬─────┘
-                      │ POST /research          │ POST /research/agent
-                      ▼                         ▼
-            ┌────────────────────┐    ┌──────────────────────────┐
-            │  Manual pipeline   │    │   LangGraph Agent        │
-            │  (Week 1)          │    │   (Week 2)               │
-            └────────────────────┘    └──────────────────────────┘
-                                      START → research_node → ───┐
-                                                                    │
-                                      ┌──────────────────────────┐  │
-                                      │  should_continue_edge    │  │
-                                      │  (conditional routing)   │  │
-                                      │  scrape if data is thin  │  │
-                                      └────────────┬─────────────┘  │
-                                                   │                │
-                                                   ▼                │
-                                          summarize_node             │
-                                                   │                │
-                                                   ▼                │
-                                            score_node →            │
-                                                   │                │
-                                                   ▼                │
-                                           outreach_node            │
-                                                   │                │
-                                                   ▼                │
-                                               END ─────────────────┘
+## Enable live research later
 
-                    ┌────────────────────┐
-                    │     Tools Layer    │
-                    ├────────────────────┤
-                    │ search_company     │ (Tavily web search)
-                    │ get_company_news   │ (NewsAPI)
-                    │ scrape_website     │ (requests + BeautifulSoup)
-                    │ └─→ LangChain       │ (StructuredTool wrappers)
-                    └────────────────────┘
-                    ┌────────────────────┐
-                    │   LLM Service      │
-                    │  (OpenRouter)      │
-                    │  call_llm()        │
-                    │  get_langchain_   │
-                    │  _chat_model()    │
-                    └────────────────────┘
+Copy `backend/.env.example` to `backend/.env` only if the latter does not already exist. Preserve existing credentials. Configure these variables privately on the server:
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_API_KEY` | Minimum 32-character private workspace key; protects live research, history, jobs, exports, and integrations |
+| `OPENROUTER_API_KEY` | Language model access |
+| `OPENROUTER_MODEL` | Explicit model selection; default `openrouter/free`, availability/behavior is provider-dependent |
+| `TAVILY_API_KEY` | Web search |
+| `NEWSAPI_KEY` | Optional news search; absence does not block live research |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Optional email delivery; SMTP variables are an alternative |
+| `HUBSPOT_TOKEN` | Optional CRM write access |
+| `ALLOWED_ORIGINS` | Explicit comma-separated browser origins |
+| `DB_PATH` | SQLite file location; parent directories are created automatically |
+
+Generate the workspace key with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Restart the backend after configuration changes, then enter **only the workspace key** in the UI's Workspace setup. The UI holds this key in memory, not local/session storage. Provider keys never go in frontend variables. Research actions can spend provider credits. Email sends require reviewing the recipient and draft and explicitly submitting it.
+
+The public `/capabilities` endpoint only reports configuration booleans; a configured provider has not necessarily been tested successfully.
+
+## Commands
+
+```powershell
+# From backend
+.venv/Scripts/python.exe -m pytest tests/ -q
+.venv/Scripts/python.exe -m pip check
+
+# From frontend
+npm run test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm audit
+npm run demo:record  # with local servers running; saves media under .local/demo/
+
+# From the repository root
+python scripts/check_repository.py
 ```
 
-## Endpoints
+Browser tests can start their own servers. The backend command auto-detects the local `.venv`; on CI it uses the installed Python. They test demo research, evidence, editing/export, customer-profile changes, unknown-company errors, live-mode gating, mobile navigation, reduced motion, and automated WCAG checks. Automated accessibility checks supplement, not replace, human review.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/health` | Health check |
-| POST | `/research` | Manual pipeline: search → news → scrape → summarize |
-| POST | `/research/agent` | LangGraph pipeline: research → (scrape?) → summarize → score → outreach |
-| GET | `/research/history` | Last 20 persisted research runs from SQLite |
+Tests isolate databases and replace provider credentials with dummy values. They must not write to a developer's real research history. `requirements.in` documents dependency constraints; `requirements.txt` pins the runtime dependency tree from the tested environment. Refresh pins intentionally and rerun the full suite.
 
-### Request (both research endpoints)
-```json
-{ "company_name": "Tesla" }
+## Live evaluation (opt in; costs API credits)
+
+```powershell
+cd backend
+.venv/Scripts/python.exe evals/run_evals.py --case saas_company_with_icp
+.venv/Scripts/python.exe evals/run_evals.py --heuristic
 ```
 
-### Response `/research`
-```json
-{ "summary": "Tesla Inc. is an automotive..." }
-```
+**Both commands run live research.** `--heuristic` skips only the additional judge-model calls. The judge receives retained source records; outputs record which scorer was used. Heuristics assess surface structure and are not a factuality metric. The UI's Quality lab instead runs cost-free fixture completeness checks.
 
-### Response `/research/agent`
-```json
-{
-  "company_name": "Tesla",
-  "summary": "Tesla Inc. is an automotive...",
-  "lead_score": {
-    "score": 85,
-    "reasoning": ["Tesla deployed a 500 MWh Megapack in Texas...", "..."],
-    "recommended_action": "call"
-  },
-  "outreach": {
-    "subject": "Texas Megapack deployment...",
-    "body": "Saw the news about the 500 MWh Megapack...",
-    "tone": "call"
-  },
-  "research_attempts": 1,
-  "error": null
-}
-```
+## API map
 
-## How it works
+| Boundary | Routes |
+| --- | --- |
+| Public | `GET /health`, `GET /capabilities`, `GET /demo/catalog`, `POST /demo/research`, `POST /demo/research/stream` |
+| Workspace key required | `/research`, `/research/agent`, `/research/agent/stream`, `/research/agent/async`, `/research/bulk`, `/research/history`, `/research/export.csv`, `/jobs`, `/jobs/{id}`, `/outreach/feedback`, `/outreach/send`, `/crm/push`, `/integrations` |
 
-**Two research modes:**
-- **Quick Research** (`/research`) — straightforward sequential pipeline from Week 1: search Tavily, fetch NewsAPI headlines, scrape top result URLs, summarize via LLM.
-- **Run with Agent** (`/research/agent`) — LangGraph state machine that intelligently chains the same tools:
+Authenticate live routes using `Authorization: Bearer <APP_API_KEY>`. Without a configured key they fail closed. Demo endpoints are rate limited separately. `APP_ENV=test` bypasses workspace auth for offline tests only; never set it on a public service.
 
-  1. `research_node` — calls search + news tools, records findings
-  2. `should_continue_edge` — checks if data is thin (fewer than 2 search results AND no news, with attempt cap at 2)
-  3. `scrape_node` — if needed, scrapes the top search result's URL
-  4. `summarize_node` — LLM condenses all signals into a structured summary
-  5. `score_node` — structured output (`LeadScore` Pydantic model) with cited reasoning
-  6. `outreach_node` — structured output (`OutreachEmail`) shaped by the recommended action
+Live SSE events reflect graph updates. The demo stream deliberately paces a fixture replay and labels it as demo. The client rejects malformed/truncated streams, bounds buffered data, imposes a deadline, and cleans up its reader on cancellation. Stopping a browser stream is not a guarantee of cancellation of an in-flight provider request.
 
-  The graph always terminates — `research_attempts` is capped at 2 as a safety guardrail against infinite loops.
-
-**Structured outputs:** `score_node` and `outreach_node` use LangChain's `with_structured_output(method="json_mode")` when the model supports it (paid models), with a robust manual JSON-p parsing fallback for free-tier models.
-
-**Observability:** LangSmith tracing is enabled via env vars — every graph run is traced for debugging.
-
-**Persistence:** Each agent run is saved to SQLite (`research_runs.db`) with inputs, results, and errors.
-
-## Testing
+## Containers
 
 ```bash
-cd sales-copilot/backend
-pytest tests/ -v
+docker compose up --build
 ```
 
-- `tests/test_tools.py` — mocks all 3 tools' network calls; tests success, empty input, API exceptions, timeouts, HTTP errors, and incomplete/invalid responses (no live network calls).
-- `tests/test_nodes.py` — tests `should_continue_edge` routing logic and `research_node` attempt tracking with pure state dicts (no LLM calls).
+Compose 2.24+ is required for optional `env_file`. Demo mode works without an env file. The browser connects to http://localhost:5173. Only Nginx is published, bound to loopback; the backend remains inside the Compose network. Both containers use unprivileged users, and SQLite lives in a named volume. Nginx serves the app and forwards SSE without buffering. Production docs are disabled; the CSP allows inline styles for Motion but not inline scripts.
 
-Throwaway verification scripts (run manually, not part of test suite):
-- `test_llm_throwaway.py` — verifies OpenRouter connectivity
-- `test_tools_throwaway.py` — verifies all 3 tools against live APIs
-- `agents/test_graph_throwaway.py` — full graph run on Tesla + thin-data company
+For an internet-facing deployment, configure a real hostname, HTTPS termination, explicit origins, the workspace key, egress controls, persistent-volume backups, monitoring, and provider budgets. Do not expose the development server. Docker execution has to be verified on a machine with Docker installed.
 
-## API keys — where to sign up
+## Assets and source control
 
-| Key | Link | Notes |
-|-----|------|-------|
-| OPENROUTER_API_KEY | https://openrouter.ai/ | Uses `openrouter/free` model by default |
-| TAVILY_API_KEY | https://tavily.com/ | Free tier: 1,000 credits/month |
-| NEWSAPI_KEY | https://newsapi.org/ | Free tier: 100 requests/day |
-| LANGCHAIN_API_KEY | https://smith.langchain.com/ | Optional — enables LangSmith tracing |
+The studio uses an original procedural Three.js ribbon, SVG prospect artwork, scroll reveals, pointer-responsive artwork, and a shared motion control. The signal desk reads actual demo responses and exposes evidence, signals, scoring, and drafts. Secondary screens load on demand; batch research previews unique names and reports individual job progress. No external 3D models or videos are loaded. Manrope and DM Sans are bundled locally via Fontsource (OFL); Lucide icons and Motion/Three.js use their package licenses. See [design references](../docs/DESIGN.md).
 
-## Known limitations
-
-- **Free-tier model latency**: Each `/research/agent` run takes 20–40s due to sequential LLM calls (no parallel execution in the current graph structure).
-- **No authentication**: Anyone with backend access can invoke research. Not suitable for production without adding auth (Week 3+ enhancement).
-- **SQLite concurrency**: Uses WAL mode but is not designed for high-concurrency write scenarios. Fine for single-user/demo use.
-- **Scraper limitations**: Does not render JavaScript; capped at ~3k characters of extracted text. Non-HTML pages may not produce useful content.
-- **Free OpenRouter model**: May occasionally be unavailable or rate-limited. The app gracefully degrades via error states rather than crashing.
-- **NewsAPI recency**: Free tier returns articles only from the last ~30 days.
-
-## Future work (not in scope)
-
-- MCP server integration (deferred per mentor feedback)
-- vLLM self-hosted inference (deferred per mentor feedback)
-- User authentication & session management
-- Parallel tool execution within the LangGraph for faster runs
-- Docker deployment
+`.local/` holds generated screenshots, recordings, preview databases, and pre-edit backups. It is ignored, along with `.env*` (except safe examples), `node_modules`, Python environments, caches, database journals, raw media, and build output. Run the repository guard before staging. A `.gitignore` does not remove secrets already present in Git history; history rewriting/rotation is a separate task if an exposure is identified.

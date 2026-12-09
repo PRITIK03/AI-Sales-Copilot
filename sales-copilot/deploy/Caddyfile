@@ -1,0 +1,12 @@
+{
+    email {$ACME_EMAIL}
+    admin off
+}
+
+{$APP_DOMAIN} {
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy frontend:8080 {
+        # Flush research events immediately instead of buffering the response.
+        flush_interval -1
+    }
+}

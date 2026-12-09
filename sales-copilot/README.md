@@ -69,6 +69,8 @@ python scripts/check_repository.py
 
 Browser tests can start their own servers. The backend command auto-detects the local `.venv`; on CI it uses the installed Python. They test demo research, evidence, editing/export, customer-profile changes, unknown-company errors, live-mode gating, mobile navigation, reduced motion, and automated WCAG checks. Automated accessibility checks supplement, not replace, human review.
 
+Linux CI runs Firefox with a virtual X display and Mesa software graphics so the WebGL pause/resume tests exercise the renderer. A graphics preflight fails early if WebGL2 is unavailable; the tests are not skipped. Chromium and WebKit keep headless launches. This follows [Playwright's Linux CI display guidance](https://playwright.dev/docs/ci#running-headed). Software-rendered CI results verify behavior, not hardware GPU performance.
+
 Tests isolate databases and replace provider credentials with dummy values. They must not write to a developer's real research history. `requirements.in` documents dependency constraints; `requirements.txt` pins the runtime dependency tree from the tested environment. Refresh pins intentionally and rerun the full suite.
 
 ## Live evaluation (opt in; costs API credits)

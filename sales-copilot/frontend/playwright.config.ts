@@ -30,7 +30,15 @@ export default defineConfig({
         channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
       },
     },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    {
+      name: "firefox",
+      use: {
+        ...devices["Desktop Firefox"],
+        // Linux CI supplies Xvfb so Firefox can create a real WebGL context.
+        // Local Windows/macOS tests keep their usual headless launch.
+        headless: !(process.env.CI && process.platform === "linux"),
+      },
+    },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: [

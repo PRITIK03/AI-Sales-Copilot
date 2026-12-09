@@ -55,9 +55,18 @@ jobs:
       - name: Install Chromium, Firefox, and WebKit
         working-directory: sales-copilot/frontend
         run: npx playwright install --with-deps chromium firefox webkit
+      - name: Prepare software graphics for Firefox
+        run: sudo apt-get install -y libgl1-mesa-dri xvfb
+      - name: Verify Firefox WebGL availability
+        working-directory: sales-copilot/frontend
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run --auto-servernum node scripts/check-browser-graphics.mjs
       - name: Browser and accessibility checks
         working-directory: sales-copilot/frontend
-        run: npm run test:e2e
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run --auto-servernum npm run test:e2e
       - name: Upload browser failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4

@@ -112,8 +112,8 @@ textarea {
   contain: paint;
 }
 .prospect-geometry {
-  width: min(250px, 78%);
-  height: 160px;
+  width: min(360px, 94%);
+  height: 180px;
   position: absolute;
   left: 50%;
   top: 50%;

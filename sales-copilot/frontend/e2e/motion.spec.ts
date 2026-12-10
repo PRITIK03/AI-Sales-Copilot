@@ -74,6 +74,7 @@ test("card depth settles on exit and respects changing motion preferences", asyn
   const frame = page.locator(".prospect-frame").first();
   const card = frame.locator("button");
   const artwork = frame.locator(".prospect-art-depth");
+  const accent = frame.locator(".art-secondary");
   await frame.scrollIntoViewIfNeeded();
   await expect(frame).toHaveCSS("opacity", "1");
   await expect(frame).toHaveCSS("transform", "none");
@@ -88,6 +89,8 @@ test("card depth settles on exit and respects changing motion preferences", asyn
     position: { x: bounds.width * 0.85, y: bounds.height * 0.2 },
   });
   await expect.poll(rotation).toBeGreaterThan(0.03);
+  await expect.poll(() => accent.evaluate((node) => getComputedStyle(node).transform))
+    .not.toBe("none");
   expect(
     await card.evaluate((element) => {
       const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
@@ -106,6 +109,8 @@ test("card depth settles on exit and respects changing motion preferences", asyn
     "off",
   );
   await expect.poll(rotation).toBeLessThan(0.002);
+  await expect.poll(() => accent.evaluate((node) => getComputedStyle(node).transform))
+    .toBe("none");
   await page.mouse.move(
     bounds.x + bounds.width * 0.2,
     bounds.y + bounds.height * 0.75,

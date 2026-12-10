@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 390" role="img" aria-labelledby="title desc">
+  <title id="title">Relay — a little signal, a real connection</title>
+  <desc id="desc">A dark editorial banner with a softly moving signal orbit, mint accents, and Relay's research motto.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2="1">
+      <stop stop-color="#1d2033"/>
+      <stop offset=".55" stop-color="#2d2850"/>
+      <stop offset="1" stop-color="#4d3366"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#9f82ec" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#9f82ec" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x2="1" y2="1">
+      <stop stop-color="#b8f0d0"/>
+      <stop offset=".45" stop-color="#d7b9fb"/>
+      <stop offset="1" stop-color="#f5c3a7"/>
+    </linearGradient>
+    <pattern id="grid" width="44" height="44" patternUnits="userSpaceOnUse">
+      <path d="M44 0H0V44" fill="none" stroke="#d4c7f9" stroke-opacity=".09"/>
+    </pattern>
+    <style>
+      .orbit-a,.orbit-b{transform-origin:1100px 196px;animation:turn 32s linear infinite}
+      .orbit-b{animation-direction:reverse;animation-duration:44s}
+      .beacon{animation:breathe 3s ease-in-out infinite}
+      @keyframes turn{to{transform:rotate(360deg)}}
+      @keyframes breathe{50%{opacity:.45}}
+      @media (prefers-reduced-motion:reduce){.orbit-a,.orbit-b,.beacon{animation:none}}
+    </style>
+  </defs>
+  <rect width="1400" height="390" rx="22" fill="url(#night)"/>
+  <rect width="1400" height="390" rx="22" fill="url(#grid)"/>
+  <circle cx="1100" cy="196" r="270" fill="url(#halo)"/>
+  <path d="M0 335H1400" stroke="#fff" stroke-opacity=".15"/>
+  <path d="M68 35V355M810 35V355" stroke="#fff" stroke-opacity=".12"/>
+  <text x="94" y="94" fill="#bef2d8" font-family="Arial,Helvetica,sans-serif" font-size="21" font-weight="700" letter-spacing=".05em">relay.</text>
+  <text x="94" y="148" fill="#d9d2ee" font-family="Arial,Helvetica,sans-serif" font-size="13" letter-spacing=".24em">AI SALES COPILOT  /  EVIDENCE FIRST</text>
+  <text x="92" y="224" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="53" font-weight="600" letter-spacing="-.045em">A little signal.</text>
+  <text x="92" y="285" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="53" font-weight="600" letter-spacing="-.045em">A real connection.</text>
+  <text x="94" y="359" fill="#c2bed2" font-family="Arial,Helvetica,sans-serif" font-size="13" letter-spacing=".10em">CONTEXT BEFORE CONTACT</text>
+  <g fill="none" stroke="#dbd1f8" stroke-opacity=".27">
+    <circle cx="1100" cy="196" r="169"/>
+    <circle cx="1100" cy="196" r="124"/>
+    <circle cx="1100" cy="196" r="79"/>
+  </g>
+  <g class="orbit-a" fill="none" stroke="url(#ring)" stroke-width="5" stroke-linecap="round">
+    <circle cx="1100" cy="196" r="169" stroke-dasharray="112 950"/>
+    <circle cx="1100" cy="196" r="124" stroke-dasharray="83 690" transform="rotate(115 1100 196)"/>
+  </g>
+  <g class="orbit-b" fill="none" stroke="url(#ring)" stroke-width="3" stroke-linecap="round">
+    <circle cx="1100" cy="196" r="79" stroke-dasharray="70 430"/>
+  </g>
+  <circle class="beacon" cx="1100" cy="27" r="7" fill="#bcf2d6"/>
+  <circle class="beacon" cx="1224" cy="195" r="5" fill="#e2c7fc"/>
+  <circle cx="1100" cy="196" r="47" fill="#322a51" stroke="#d5c4f4" stroke-opacity=".7"/>
+  <path d="M1077 197h14l8-17 11 35 9-18h15" fill="none" stroke="#c3f2d6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1355" y="359" text-anchor="end" fill="#d2c8e9" font-family="Arial,Helvetica,sans-serif" font-size="12" letter-spacing=".13em">01 / RESEARCH</text>
+</svg>

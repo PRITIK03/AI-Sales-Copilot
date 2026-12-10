@@ -42,12 +42,8 @@ export default memo(function ProspectArtwork({ index }: { index: number }) {
           <stop offset="1" stopColor={colors[2]} />
         </linearGradient>
       </defs>
-      {index === 1
-        ? [3, 2, 1, 0].map((layer) => (
-            <g
-              key={layer}
-              transform={`translate(0 ${layer * 15 + 25}) rotate(-18 150 95)`}
-            >
+      {index === 1 ? (
+            <g transform="translate(0 23) rotate(-18 150 95)">
               <path
                 d="M65 80 C65 111 103 133 150 133 C197 133 235 111 235 80 L235 91 C235 122 197 144 150 144 C103 144 65 122 65 91 Z"
                 fill={`url(#${id}-edge)`}
@@ -69,12 +65,12 @@ export default memo(function ProspectArtwork({ index }: { index: number }) {
                 strokeWidth="2"
               />
             </g>
-          ))
-        : [4, 3, 2, 1, 0].map((layer) => (
-            <g
-              key={layer}
-              transform={`translate(${index === 2 ? layer * -3 : layer * 6} ${layer * 13 + 18}) rotate(${index === 2 ? -8 : -17} 150 100)`}
-            >
+        ) : index === 2 ? (
+          <>
+            <path d="M145 135 C166 131 164 87 180 81" stroke="#5b9e8e" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 6" />
+            <circle cx="145" cy="135" r="4" fill="#427d70" />
+            <circle cx="180" cy="81" r="4" fill="#427d70" />
+            <g transform="translate(4 42) scale(.62)">
               <path
                 d="M65 91 Q61 85 70 80 L143 39 Q151 34 160 39 L235 80 Q244 85 237 92 L237 105 Q237 111 229 115 L160 153 Q151 158 142 153 L73 114 Q65 110 65 103 Z"
                 fill={`url(#${id}-edge)`}
@@ -86,7 +82,33 @@ export default memo(function ProspectArtwork({ index }: { index: number }) {
                 strokeOpacity=".7"
               />
             </g>
-          ))}
+            <g transform="translate(138 5) scale(.62)">
+              <path
+                d="M65 91 Q61 85 70 80 L143 39 Q151 34 160 39 L235 80 Q244 85 237 92 L237 105 Q237 111 229 115 L160 153 Q151 158 142 153 L73 114 Q65 110 65 103 Z"
+                fill={`url(#${id}-edge)`}
+              />
+              <path
+                d="M70 80 L143 39 Q151 34 160 39 L235 80 Q244 85 235 91 L160 133 Q151 138 142 133 L70 92 Q60 86 70 80 Z"
+                fill={`url(#${id}-top)`}
+                stroke={colors[0]}
+                strokeOpacity=".7"
+              />
+            </g>
+          </>
+        ) : (
+          <g transform="translate(0 14) rotate(-17 150 100)">
+            <path
+              d="M65 91 Q61 85 70 80 L143 39 Q151 34 160 39 L235 80 Q244 85 237 92 L237 105 Q237 111 229 115 L160 153 Q151 158 142 153 L73 114 Q65 110 65 103 Z"
+              fill={`url(#${id}-edge)`}
+            />
+            <path
+              d="M70 80 L143 39 Q151 34 160 39 L235 80 Q244 85 235 91 L160 133 Q151 138 142 133 L70 92 Q60 86 70 80 Z"
+              fill={`url(#${id}-top)`}
+              stroke={colors[0]}
+              strokeOpacity=".7"
+            />
+          </g>
+        )}
     </svg>
   );
 });

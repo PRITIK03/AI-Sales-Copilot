@@ -53,7 +53,6 @@ export default function ProspectCard({
                 ? "Finding a new angle"
                 : "Reading between the lines"}
           </span>
-          <span className="art-orbit" />
           <motion.div
             className="prospect-art-depth"
             style={

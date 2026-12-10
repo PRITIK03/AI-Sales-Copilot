@@ -659,7 +659,7 @@ main {
   white-space: nowrap;
 }
 .prospect-grid {
-  gap: 18px;
+  gap: 24px;
   perspective: 1200px;
 }
 .prospect-card.studio-prospect {
@@ -732,16 +732,6 @@ main {
   top: 14px;
   color: #655381;
   transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.art-orbit {
-  position: absolute;
-  width: 220px;
-  height: 105px;
-  border: 1px solid #61568d29;
-  border-radius: 50%;
-  bottom: 0;
-  right: 0;
-  transform: rotate(-23deg);
 }
 @media (hover: hover) {
   .app-shell[data-motion="on"] .studio-prospect:hover .card-arrow {
@@ -1336,7 +1326,7 @@ main {
     gap: 10px;
   }
   .prospect-grid {
-    gap: 12px;
+    gap: 16px;
   }
   .prospect-art {
     height: 145px;

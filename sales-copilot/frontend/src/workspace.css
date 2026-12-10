@@ -112,12 +112,12 @@ textarea {
   contain: paint;
 }
 .prospect-geometry {
-  width: 270px;
-  height: 198px;
+  width: min(250px, 78%);
+  height: 160px;
   position: absolute;
   left: 50%;
-  top: 9px;
-  margin-left: -135px;
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 .prospect-shine {
   inset: -45px;

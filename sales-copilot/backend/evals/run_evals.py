@@ -5,8 +5,7 @@ Runs the live agent over golden cases (evals/golden_cases.json) and grades:
   2. Lead score sanity              — range checks + cited-reasoning heuristic
   3. Outreach email quality         — LLM-as-judge (heuristic fallback)
 
-This is a MANUAL tool, like the *_throwaway.py scripts — it makes live API
-calls and is excluded from the pytest suite.
+This manual tool makes live API calls and is excluded from the pytest suite.
 
 Usage:
     cd backend

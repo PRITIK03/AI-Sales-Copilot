@@ -1,5 +1,20 @@
 import { expect, test } from "@playwright/test";
 
+test("scroll depth follows the page and stops with motion preference", async ({ page }) => {
+  await page.goto("/");
+  const atmosphere = page.locator(".studio-atmosphere");
+  const piece = atmosphere.locator(".signal-piece-one");
+  await expect(atmosphere).toHaveAttribute("data-active", "true");
+  const before = await piece.evaluate((node) => (node as HTMLElement).style.transform);
+  await page.locator(".closing-note").scrollIntoViewIfNeeded();
+  await expect.poll(() => piece.evaluate((node) => (node as HTMLElement).style.transform))
+    .not.toBe(before);
+  await page.getByRole("button", { name: "Pause motion", exact: true }).click();
+  await expect(atmosphere).toHaveAttribute("data-active", "false");
+  await page.getByRole("button", { name: "Quality lab", exact: true }).click();
+  await expect(atmosphere).toHaveAttribute("data-active", "false");
+});
+
 test("3D rendering stops when paused, offscreen, and unmounted", async ({
   page,
 }) => {

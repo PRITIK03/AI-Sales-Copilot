@@ -2,8 +2,6 @@ import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  AudioLines,
-  BookOpen,
   Building2,
   CheckCircle2,
   ChevronRight,
@@ -15,15 +13,12 @@ import {
   Menu,
   Pause,
   Play,
-  Plus,
   Search,
-  Settings2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Square,
   Users,
-  Workflow,
   X,
   Zap,
 } from "lucide-react";
@@ -35,6 +30,7 @@ import StudioHero from "./components/StudioHero";
 import ProspectCard from "./components/ProspectCard";
 import SignalPlayground from "./components/SignalPlayground";
 import StudioAtmosphere from "./components/StudioAtmosphere";
+import WorkspaceSidebar, { pageLabel } from "./components/WorkspaceSidebar";
 import { useStudioMotion } from "./components/StudioMotion";
 import { AnimatePresence, motion } from "motion/react";
 import type { Capabilities, ICP, Page, Prospect, Research } from "./types";
@@ -50,12 +46,6 @@ const Report = lazy(() => import("./components/Report"));
 const ProspectLibrary = lazy(() => import("./components/ProspectLibrary"));
 const QuickFind = lazy(() => import("./components/QuickFind"));
 
-const navigation: { page: Page; label: string; icon: typeof Search }[] = [
-  { page: "research", label: "Research workspace", icon: Sparkles },
-  { page: "library", label: "Prospect library", icon: BookOpen },
-  { page: "batch", label: "Batch research", icon: Layers3 },
-  { page: "quality", label: "Quality lab", icon: FlaskConical },
-];
 const initialProfile: ICP = {
   industry: "",
   company_size: "",
@@ -394,14 +384,13 @@ export default function App() {
       notify(e instanceof Error ? e.message : "Export failed.");
     }
   }
-  const activeNav = navigation.find((item) => item.page === page);
 
   return (
     <div
       className="app-shell"
       data-motion={studioMotion.enabled ? "on" : "off"}
     >
-      <StudioAtmosphere />
+      <StudioAtmosphere active={page === "research"} motionEnabled={studioMotion.enabled} />
       {quickFind && (
         <Suspense fallback={null}>
           <QuickFind
@@ -426,90 +415,15 @@ export default function App() {
           onClick={() => setMobileNav(false)}
         />
       )}
-      <aside className={"sidebar " + (mobileNav ? "is-open" : "")}>
-        <a
-          className="brand"
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("research");
-          }}
-          aria-label="Relay home"
-        >
-          <span className="brand-icon">
-            <AudioLines size={25} />
-          </span>
-          <span>
-            relay<span className="brand-period">.</span>
-          </span>
-        </a>
-        <div className="workspace-switch">
-          <span className="workspace-avatar">R</span>
-          <div>
-            <strong>Personal workspace</strong>
-            <small>AI Sales Copilot</small>
-          </div>
-          <span className="workspace-dot" />
-        </div>
-        <button
-          className="new-research"
-          onClick={startResearch}
-          disabled={loading}
-        >
-          <Plus size={17} /> New research <kbd>⌘ K</kbd>
-        </button>
-        <div className="nav-heading">Workspace</div>
-        <nav aria-label="Main navigation">
-          {navigation.map(({ page: target, label, icon: Icon }) => (
-            <button
-              key={target}
-              className={"nav-item " + (page === target ? "active" : "")}
-              onClick={() => navigate(target)}
-              aria-current={page === target ? "page" : undefined}
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-              {target === "library" && history.length > 0 && (
-                <span className="nav-count">{history.length}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-note">
-            <span className="sidebar-note-icon">
-              <Workflow size={20} />
-            </span>
-            <strong>
-              A little context.
-              <br />A better conversation.
-            </strong>
-            <p>
-              Research with evidence.
-              <br />
-              Reach out with intention.
-            </p>
-            <button onClick={playDemo} disabled={loading}>
-              Product walkthrough <ArrowUpRight size={14} />
-            </button>
-          </div>
-          <button
-            className={"nav-item " + (page === "settings" ? "active" : "")}
-            onClick={() => navigate("settings")}
-          >
-            <Settings2 size={18} />
-            <span>Workspace setup</span>
-          </button>
-          <div className="sidebar-profile">
-            <span className="profile-avatar">R</span>
-            <div>
-              <strong>Your workspace</strong>
-              <small>{connected ? "Connected" : "Ready to connect"}</small>
-            </div>
-            <i className="tiny-dot" />
-          </div>
-        </div>
-      </aside>
+      <WorkspaceSidebar
+        page={page}
+        mobileOpen={mobileNav}
+        historyCount={history.length}
+        connected={connected}
+        loading={loading}
+        navigate={navigate}
+        onNewResearch={startResearch}
+      />
       <div className="workspace-main">
         <header className="topbar">
           <div className="breadcrumb">
@@ -522,7 +436,7 @@ export default function App() {
             </button>
             <span>Workspace</span>
             <ChevronRight size={14} />
-            <strong>{activeNav?.label || "Workspace setup"}</strong>
+            <strong>{pageLabel(page)}</strong>
           </div>
           <div className="topbar-right">
             <button

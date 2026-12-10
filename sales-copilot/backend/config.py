@@ -1,12 +1,5 @@
 import os
-import sys
 from pathlib import Path
-
-_PYDEPS = Path(__file__).resolve().parent / "_pydeps"
-if _PYDEPS.is_dir() and os.getenv("USE_VENDORED_DEPS") == "1":
-    _pydeps_str = str(_PYDEPS)
-    if _pydeps_str not in sys.path:
-        sys.path.insert(0, _pydeps_str)
 
 from dotenv import load_dotenv
 

@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Optional
 import json
 import asyncio
 import secrets
@@ -14,12 +14,17 @@ logging.basicConfig(
 from fastapi import Depends, FastAPI, HTTPException, BackgroundTasks, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse, JSONResponse
-from pydantic import BaseModel, EmailStr, Field
 
 from services.llm_service import call_llm, LLMServiceError
 from agents.state_dump import dump_final_state
 from agents.state import create_initial_state
 from schemas.company import ICP
+from schemas.api import (
+    ResearchRequest, ResearchResponse, LeadScoreResponse, OutreachEmailResponse,
+    AgentResearchResponse, BulkRequest, FeedbackRequest, SendEmailRequest,
+    CRMPushRequest,
+)
+from services.csv_export import csv_safe as _csv_safe, research_history_csv
 from tools.search_tool import search_company
 from tools.news_tool import get_company_news
 from tools.scraper_tool import scrape_many
@@ -98,51 +103,6 @@ def enforce_research_rate_limit(request: Request):
             detail="Too many research requests — please retry shortly.",
             headers={"Retry-After": str(research_limiter.retry_after_seconds())},
         )
-
-
-class ResearchRequest(BaseModel):
-    company_name: str = Field(min_length=1, max_length=200)
-    icp: Optional[ICP] = None
-    refresh: bool = False
-
-
-class ResearchResponse(BaseModel):
-    summary: str
-
-
-class LeadScoreResponse(BaseModel):
-    score: int = Field(ge=0, le=100)
-    reasoning: List[str]
-    recommended_action: Literal["call", "email", "wait", "follow_up"]
-    icp_fit: Optional[str] = None
-
-
-class OutreachEmailResponse(BaseModel):
-    subject: str
-    body: str
-    tone: str
-
-
-class AgentResearchResponse(BaseModel):
-    company_name: str
-    summary: Optional[str] = None
-    lead_score: Optional[LeadScoreResponse] = None
-    outreach: Optional[OutreachEmailResponse] = None
-    research_attempts: int = 0
-    error: Optional[str] = None
-    # React-mode extras (additive — pipeline mode leaves them empty)
-    mode: Optional[str] = None
-    agent_steps: Optional[int] = None
-    tool_trace: Optional[List[Dict[str, Any]]] = None
-    clarify_candidates: Optional[List[str]] = None
-    signals: Optional[List[Dict[str, Any]]] = None
-    cache_hit: Optional[bool] = None
-    id: Optional[int] = None
-    sources: List[Dict[str, Any]] = Field(default_factory=list)
-    quality: Dict[str, Any] = Field(default_factory=dict)
-    duration_ms: Optional[int] = None
-    source_mode: str = "live"
-    created_at: Optional[str] = None
 
 
 def _agent_response_from_result(
@@ -400,12 +360,6 @@ def list_jobs_endpoint(limit: int = Query(20, ge=1, le=100)):
     return list_jobs(limit=min(limit, 100))
 
 
-class BulkRequest(BaseModel):
-    companies: List[str] = Field(min_length=1, max_length=50)
-    icp: Optional[ICP] = None
-    refresh: bool = False
-
-
 @app.post("/research/bulk", dependencies=[Depends(enforce_research_rate_limit)])
 def research_bulk(req: BulkRequest, background_tasks: BackgroundTasks, mode: str = "react"):
     """Queue one background research job per company (max 50, deduplicated)."""
@@ -433,30 +387,9 @@ def research_bulk(req: BulkRequest, background_tasks: BackgroundTasks, mode: str
 @app.get("/research/export.csv")
 def export_research_csv(limit: int = Query(500, ge=1, le=5000)):
     """Download all persisted research runs (incl. bulk jobs) as CSV."""
-    import csv
-    import io
-
     runs = get_recent_runs(limit=min(limit, 5000))
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow([
-        "company_name", "created_at", "mode", "score", "recommended_action",
-        "icp_fit", "email_subject", "signals", "error",
-    ])
-    for run in runs:
-        score = (run.get("lead_score") or {}).get("score") if run.get("lead_score") else None
-        action = (run.get("lead_score") or {}).get("recommended_action") if run.get("lead_score") else None
-        icp_fit = (run.get("lead_score") or {}).get("icp_fit") if run.get("lead_score") else None
-        subject = (run.get("outreach") or {}).get("subject") if run.get("outreach") else None
-        signals = ", ".join(
-            sorted({s.get("signal_type", "other") for s in (run.get("signals") or [])})
-        ) or None
-        writer.writerow([_csv_safe(value) for value in [
-            run.get("company_name"), run.get("created_at"), run.get("mode"),
-            score, action, icp_fit, subject, signals, run.get("error"),
-        ]])
     return Response(
-        content=buffer.getvalue(),
+        content=research_history_csv(runs),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=research_runs.csv"},
     )
@@ -468,21 +401,7 @@ def research_history(limit: int = Query(20, ge=1, le=500)):
     return get_recent_runs(limit=limit)
 
 
-def _csv_safe(value):
-    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r", "\n")):
-        return "'" + value
-    return value
-
-
 # ------------------------------------------------------------- outreach actions
-
-class FeedbackRequest(BaseModel):
-    run_id: Optional[int] = None
-    company_name: Optional[str] = Field(default=None, max_length=200)
-    rating: Literal["up", "down"]
-    comment: Optional[str] = Field(default=None, max_length=2000)
-
-
 @app.post("/outreach/feedback")
 def outreach_feedback_endpoint(req: FeedbackRequest):
     """Record a thumbs up/down on a generated outreach draft."""
@@ -499,14 +418,6 @@ def outreach_feedback_endpoint(req: FeedbackRequest):
 def outreach_feedback_list(limit: int = Query(50, ge=1, le=200)):
     """Recent feedback entries + up/down totals."""
     return get_feedback(limit=min(limit, 200))
-
-
-class SendEmailRequest(BaseModel):
-    to: EmailStr
-    subject: str = Field(min_length=1, max_length=500)
-    body: str = Field(min_length=1, max_length=50000)
-    company_name: Optional[str] = Field(default=None, max_length=200)
-    run_id: Optional[int] = None
 
 
 @app.post("/outreach/send", dependencies=[Depends(enforce_research_rate_limit)])
@@ -538,11 +449,6 @@ def outreach_send_endpoint(req: SendEmailRequest):
         provider=provider, status="sent",
     )
     return {"status": "sent", "provider": provider}
-
-
-class CRMPushRequest(BaseModel):
-    company_name: str = Field(min_length=1, max_length=200)
-    run_id: Optional[int] = None
 
 
 @app.post("/crm/push", dependencies=[Depends(enforce_research_rate_limit)])
